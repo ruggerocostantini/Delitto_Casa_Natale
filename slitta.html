@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hangar Slitta — Diagnostica UN.02</title>
+<style>
+  :root {
+    --bg: #08131d;
+    --bg-panel: #0e2030;
+    --bg-card: #12283c;
+    --border: #254a66;
+    --frost: #7cc4e8;
+    --brass: #d9a441;
+    --brass-bright: #f2c86b;
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --green-glow: rgba(34, 197, 94, 0.35);
+    --red: #ef4444;
+    --red-glow: rgba(239, 68, 68, 0.35);
+    --text: #eaf3f9;
+    --muted: #8fb1c8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 14px 12px 28px;
+    min-height: 100vh;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(124, 196, 232, 0.08), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(217, 164, 65, 0.08), transparent 45%),
+      linear-gradient(rgba(124, 196, 232, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124, 196, 232, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+
+  .terminal {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .header {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--brass);
+    border-radius: 14px;
+    padding: 13px 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--frost);
+    background: rgba(124, 196, 232, 0.12);
+    border: 1px solid rgba(124, 196, 232, 0.3);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  .hints-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  h1 {
+    margin: 2px 0 4px;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.4;
+    font-weight: 400;
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 12px;
+    padding: 10px 13px;
+    font-size: 12.5px;
+    transition: all 0.35s ease;
+  }
+
+  .status-bar.ok {
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.55);
+  }
+
+  .status-bar.locked {
+    background: rgba(185, 28, 28, 0.24);
+    border-color: rgba(248, 113, 113, 0.85);
+  }
+
+  .status-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 400;
+  }
+
+  .led {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--red-glow), 0 0 4px var(--red);
+    flex-shrink: 0;
+    animation: pulse-red 1.6s infinite;
+  }
+
+  .status-bar.ok .led {
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green-glow), 0 0 4px var(--green);
+    animation: none;
+  }
+
+  .status-bar.locked .led {
+    animation: pulse-red 0.7s infinite;
+  }
+
+  @keyframes pulse-red {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .moves-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    font-weight: 400;
+  }
+
+  .moves-badge.warn {
+    color: #fca5a5;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 13px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .preview-warning {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-size: 12.5px;
+    color: #fef3c7;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+
+  .instruction {
+    font-size: 12.5px;
+    color: var(--text);
+    background: var(--bg-card);
+    border-left: 3px solid var(--brass);
+    padding: 9px 11px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    line-height: 1.45;
+    font-weight: 400;
+  }
+
+  .rail-banner {
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    color: var(--brass-bright);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .rail-banner::before,
+  .rail-banner::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(217, 164, 65, 0.55), transparent);
+  }
+
+  .gears-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+    transition: opacity 0.25s ease;
+  }
+
+  .gears-grid.is-locked {
+    opacity: 0.5;
+  }
+
+  .gear-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.08s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    user-select: none;
+    font-family: inherit;
+  }
+
+  .gear-card:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .gear-card:disabled {
+    cursor: not-allowed;
+  }
+
+  .gear-card.just-moved {
+    border-color: rgba(124, 196, 232, 0.85);
+    box-shadow: 0 0 12px rgba(124, 196, 232, 0.28);
+  }
+
+  .gear-card.aligned {
+    border-color: rgba(34, 197, 94, 0.7);
+    box-shadow: inset 0 0 18px rgba(34, 197, 94, 0.12);
+  }
+
+  .gear-card.hint-glow {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 0 18px rgba(245, 158, 11, 0.35);
+    animation: hint-pulse 1s ease-in-out infinite;
+  }
+
+  @keyframes hint-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 0 14px rgba(245, 158, 11, 0.25); }
+    50% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.85), 0 0 24px rgba(245, 158, 11, 0.5); }
+  }
+
+  .target-notch {
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid var(--muted);
+    transition: border-top-color 0.25s ease, filter 0.25s ease;
+  }
+
+  .gear-card.aligned .target-notch {
+    border-top-color: var(--green);
+    filter: drop-shadow(0 0 5px rgba(34, 197, 94, 0.7));
+  }
+
+  .gear-wrap {
+    width: 92px;
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gear-svg {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.26s cubic-bezier(0.34, 1.35, 0.64, 1);
+    overflow: visible;
+  }
+
+  .gear-label {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .gear-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 400;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(217, 164, 65, 0.2);
+    color: var(--brass-bright);
+    border: 1px solid rgba(217, 164, 65, 0.45);
+  }
+
+  .align-box {
+    background: rgba(8, 19, 29, 0.65);
+    border: 1px dashed rgba(124, 196, 232, 0.35);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+    font-weight: 400;
+  }
+
+  .lock-box {
+    display: none;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.6);
+    color: #fecaca;
+    font-size: 12.5px;
+    line-height: 1.45;
+    text-align: center;
+    font-weight: 400;
+  }
+
+  .lock-box.visible {
+    display: block;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 11px;
+  }
+
+  button.btn {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.08s ease, border-color 0.2s ease;
+  }
+
+  button.btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  button.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button.btn-reset-highlight {
+    border-color: rgba(248, 113, 113, 0.85);
+    background: rgba(239, 68, 68, 0.18);
+    color: #fee2e2;
+  }
+
+  button.btn-hint {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.1);
+  }
+
+  .hint-box {
+    display: none;
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fef3c7;
+    font-size: 12.5px;
+    line-height: 1.45;
+    font-weight: 400;
+  }
+
+  .hint-box.visible {
+    display: block;
+  }
+
+  .log-panel {
+    display: none;
+    background: #071612;
+    border: 1.5px solid rgba(34, 197, 94, 0.65);
+    border-radius: 16px;
+    padding: 15px;
+    box-shadow: 0 0 30px rgba(34, 197, 94, 0.2), 0 10px 30px rgba(0, 0, 0, 0.55);
+    animation: fade-in 0.5s ease;
+  }
+
+  .log-panel.visible {
+    display: block;
+  }
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-header {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    color: #4ade80;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 400;
+  }
+
+  .log-title {
+    margin: 0 0 10px;
+    font-size: 16.5px;
+    font-weight: 500;
+    color: #fff;
+  }
+
+  .log-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.08);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    line-height: 1.55;
+    font-weight: 400;
+  }
+
+  .log-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .log-item {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.48;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.035);
+    border-left: 3px solid #38bdf8;
+    color: #e2f5ec;
+    font-weight: 400;
+  }
+
+  .log-item.anomaly {
+    border-left-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  .log-time {
+    font-weight: 400;
+    color: #7dd3fc;
+  }
+
+  .log-item.anomaly .log-time {
+    color: #fbbf24;
+  }
+
+  .screenshot-tip {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 12px;
+    color: #86efac;
+    font-weight: 400;
+  }
+
+  .footer-reset {
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .footer-reset button {
+    background: none;
+    border: none;
+    color: #5b7b92;
+    font-size: 11px;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 8px;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+  <main class="terminal">
+    <header class="header">
+      <div class="header-top">
+        <span class="tag">UNITÀ UN.02 · AREA FREDDA</span>
+        <span id="hintsBadge" class="hints-tag">Suggerimenti: 3 / 3</span>
+      </div>
+      <h1>Hangar Slitta — Diagnostica Ingranaggi</h1>
+      <p class="subtitle">Terminale di manutenzione realizzato dall'Elfo Tecnico. Riallineare il gruppo trasmissione per sbloccare il registro automatico degli accessi.</p>
+    </header>
+
+    <div id="statusBar" class="status-bar">
+      <div class="status-left">
+        <span class="led"></span>
+        <span id="statusText">BLOCCO: PATTINI DISALLINEATI</span>
+      </div>
+      <span id="movesBadge" class="moves-badge">Mosse rimaste: 10 / 10</span>
+    </div>
+
+    <section id="puzzlePanel" class="panel">
+      <div id="previewWarning" class="preview-warning">
+        Se non vedi i 6 ingranaggi qui sotto, stai aprendo questo file dentro un'anteprima che blocca JavaScript. Aprilo in Safari (iPhone) o Chrome (Android) tramite un link web.
+      </div>
+
+      <div class="instruction">
+        Tocca un ingranaggio per ruotarlo di 90° in senso orario. Porta tutti e 6 i denti dorati in alto, sotto il triangolino fisso. Ogni ingranaggio ne trascina altri in senso opposto, ma i collegamenti interni sono nascosti e non seguono la disposizione visiva. Hai esattamente 10 mosse (il minimo necessario): superato il limite, il sistema si blocca.
+      </div>
+
+      <div class="rail-banner">ALLINEAMENTO GUIDA SUPERIORE</div>
+
+      <div class="gears-grid" id="gearsGrid"></div>
+
+      <div class="align-box">
+        <span id="alignedCount">Ingranaggi allineati: 0 / 6</span>
+      </div>
+
+      <div id="lockBox" class="lock-box">
+        Sistema bloccato: hai esaurito le 10 mosse minime senza completare il riallineamento. Premi Reset per riprendere dall'inizio.
+      </div>
+
+      <div class="actions">
+        <button id="resetBtn" class="btn" type="button">↺ Reset</button>
+        <button id="hintBtn" class="btn btn-hint" type="button">💡 Suggerimento (3)</button>
+      </div>
+      <div id="hintBox" class="hint-box"></div>
+    </section>
+
+    <section id="logPanel" class="log-panel" aria-live="polite">
+      <div class="log-header">
+        <span>● DIAGNOSTICA SBLOCCATA</span>
+        <span>31/12/2026</span>
+      </div>
+      <h2 class="log-title">Registro Automatico — Hangar Slitta (UN.02)</h2>
+      <div class="log-meta">
+        Stato attuale: ALLINEAMENTO RIPRISTINATO<br>
+        Settore: Hangar e Scuderie (Zona Fredda — Non Riscaldata)<br>
+        Sistema: Sensori di bordo e registro badge
+      </div>
+      <ul class="log-list">
+        <li class="log-item">
+          <span class="log-time">18:15</span> — Controllo di routine completato. Slitta allineata e integra. (Ultimo badge registrato: Squadra Volo / Vice-Capitano)
+        </li>
+        <li class="log-item anomaly">
+          <span class="log-time">18:24</span> — [ANOMALIA] Spostamento forzato della slitta fuori asse. Nessun badge della squadra di volo rilevato.
+        </li>
+        <li class="log-item anomaly">
+          <span class="log-time">18:27</span> — [ANOMALIA] Manomissione meccanica eseguita rapidamente sul gruppo pattini/guida senza attrezzi d'officina calibrati.
+        </li>
+        <li class="log-item anomaly">
+          <span class="log-time">18:29</span> — Sensore sportello anteriore: rilevata lubrificazione ad acqua, sostituire con olio. Temperatura locale invariata (freddo).
+        </li>
+        <li class="log-item">
+          <span class="log-time">18:40</span> — Accesso rapido rilevato in Hangar (sola ispezione visiva, nessuna modifica meccanica registrata).
+        </li>
+      </ul>
+      <div class="screenshot-tip">📸 Fate uno screenshot di questo log per condividerlo in Sala Pranzo!</div>
+    </section>
+
+    <div class="footer-reset">
+      <button id="hardResetBtn" type="button">Riavvia terminale (solo per test Master)</button>
+    </div>
+  </main>
+
+<script>
+(() => {
+  const pw = document.getElementById('previewWarning');
+  if (pw) pw.remove();
+
+  const STORAGE_KEY = 'polo_nord_slitta_v3_solved';
+  const HINTS_KEY = 'polo_nord_slitta_v3_hints';
+  const MAX_HINTS = 3;
+  const MAX_MOVES = 10; // Exact minimum moves: A*2, B*1, C*2, D*1, E*2, F*2
+  const INITIAL_STATE = [2, 3, 3, 1, 1, 1]; // 0=UP, 1=RIGHT, 2=DOWN, 3=LEFT
+
+  const LABELS = [
+    { id: 'A', name: 'Pattino SX' },
+    { id: 'B', name: 'Rinvio SX' },
+    { id: 'C', name: 'Timone SX' },
+    { id: 'D', name: 'Timone DX' },
+    { id: 'E', name: 'Rinvio DX' },
+    { id: 'F', name: 'Blocco Rotta' },
+  ];
+
+  // Hidden scrambled coupling chain: D <-> E <-> A <-> F <-> B <-> C
+  // Zero orthogonally adjacent links on the 2x3 visual grid
+  const ADJ = [
+    [4, 5], // A drags E, F
+    [2, 5], // B drags C, F
+    [1],    // C drags B
+    [4],    // D drags E
+    [0, 3], // E drags A, D
+    [0, 1], // F drags A, B
+  ];
+
+  // Exact integer inverse of coupling matrix M (det = 1)
+  // Optimal clockwise clicks x = (-M_INV * state) mod 4
+  const M_INV = [
+    [ 0,  0,  0, -1, -1,  0],
+    [ 0, -1, -1,  1,  1, -1],
+    [ 0, -1,  0,  1,  1, -1],
+    [-1,  1,  1,  0, -1,  0],
+    [-1,  1,  1, -1, -1,  0],
+    [ 0, -1, -1,  0,  0,  0],
+  ];
+
+  let state = [...INITIAL_STATE];
+  let visualDeg = state.map(s => s * 90);
+  let moves = 0;
+  let solved = false;
+  let locked = false;
+  let hintsUsed = 0;
+  let hintGear = -1;
+  let flashTimer = null;
+
+  const gearsGrid = document.getElementById('gearsGrid');
+  const statusBar = document.getElementById('statusBar');
+  const statusText = document.getElementById('statusText');
+  const movesBadge = document.getElementById('movesBadge');
+  const hintsBadge = document.getElementById('hintsBadge');
+  const alignedCount = document.getElementById('alignedCount');
+  const lockBox = document.getElementById('lockBox');
+  const hintBox = document.getElementById('hintBox');
+  const hintBtn = document.getElementById('hintBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const logPanel = document.getElementById('logPanel');
+
+  function loadHintsUsed() {
+    try {
+      const v = parseInt(localStorage.getItem(HINTS_KEY) || '0', 10);
+      if (!Number.isNaN(v) && v >= 0 && v <= MAX_HINTS) hintsUsed = v;
+    } catch {}
+  }
+
+  function saveHintsUsed() {
+    try { localStorage.setItem(HINTS_KEY, String(hintsUsed)); } catch {}
+  }
+
+  function buildGearSvgPath(teeth = 12, rOuter = 44, rInner = 36) {
+    let d = '';
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step - Math.PI / 2;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.42;
+      const a3 = a0 + step * 0.64;
+      const a4 = a0 + step * 0.84;
+      const pts = [
+        [rInner * Math.cos(a0), rInner * Math.sin(a0)],
+        [rInner * Math.cos(a1), rInner * Math.sin(a1)],
+        [rOuter * Math.cos(a2), rOuter * Math.sin(a2)],
+        [rOuter * Math.cos(a3), rOuter * Math.sin(a3)],
+        [rInner * Math.cos(a4), rInner * Math.sin(a4)],
+      ];
+      pts.forEach((p, idx) => {
+        const cmd = (i === 0 && idx === 0) ? 'M' : 'L';
+        d += `${cmd}${(50 + p[0]).toFixed(2)},${(50 + p[1]).toFixed(2)} `;
+      });
+    }
+    return d + 'Z';
+  }
+
+  const gearPath = buildGearSvgPath(12, 44, 36);
+
+  function renderCards() {
+    gearsGrid.innerHTML = '';
+    LABELS.forEach((info, i) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'gear-card';
+      card.dataset.idx = i;
+      card.innerHTML = `
+        <div class="target-notch" aria-hidden="true"></div>
+        <div class="gear-wrap">
+          <svg class="gear-svg" id="gearSvg${i}" viewBox="0 0 100 100" aria-label="Ingranaggio ${info.id}">
+            <path d="${gearPath}" fill="#1b354d" stroke="#5d8cae" stroke-width="1.8" class="gear-body"/>
+            <circle cx="50" cy="50" r="27" fill="#0e2030" stroke="#3c6788" stroke-width="1.8"/>
+            <line x1="50" y1="23" x2="50" y2="77" stroke="#2d5270" stroke-width="3"/>
+            <line x1="23" y1="50" x2="77" y2="50" stroke="#2d5270" stroke-width="3"/>
+            <circle cx="50" cy="50" r="11" fill="#18324a" stroke="#d9a441" stroke-width="2" class="gear-hub"/>
+            <circle cx="50" cy="50" r="4" fill="#d9a441"/>
+            <polygon points="50,3 42,20 58,20" fill="#f2c86b" stroke="#7c4a03" stroke-width="1.2" class="gear-marker"/>
+            <circle cx="50" cy="14" r="2.8" fill="#08131d"/>
+          </svg>
+        </div>
+        <div class="gear-label"><span class="gear-badge">${info.id}</span> ${info.name}</div>
+      `;
+      card.addEventListener('click', () => rotateGear(i));
+      gearsGrid.appendChild(card);
+    });
+    updateUI();
+  }
+
+  function flashAffected(indices) {
+    if (flashTimer) clearTimeout(flashTimer);
+    for (let k = 0; k < gearsGrid.children.length; k++) {
+      gearsGrid.children[k].classList.remove('just-moved');
+    }
+    indices.forEach(idx => {
+      gearsGrid.children[idx].classList.add('just-moved');
+    });
+    flashTimer = setTimeout(() => {
+      for (let k = 0; k < gearsGrid.children.length; k++) {
+        gearsGrid.children[k].classList.remove('just-moved');
+      }
+    }, 340);
+  }
+
+  function updateUI() {
+    let aligned = 0;
+    const n = LABELS.length;
+    for (let i = 0; i < n; i++) {
+      const card = gearsGrid.children[i];
+      const svg = document.getElementById(`gearSvg${i}`);
+      const isOk = state[i] === 0;
+      if (isOk) aligned++;
+      svg.style.transform = `rotate(${visualDeg[i]}deg)`;
+      card.disabled = locked || solved;
+      card.classList.toggle('aligned', isOk);
+      card.classList.toggle('hint-glow', !solved && !locked && hintGear === i);
+
+      const hub = svg.querySelector('.gear-hub');
+      const marker = svg.querySelector('.gear-marker');
+      const body = svg.querySelector('.gear-body');
+      if (isOk) {
+        hub.setAttribute('stroke', '#22c55e');
+        marker.setAttribute('fill', '#4ade80');
+        body.setAttribute('stroke', '#22c55e');
+      } else {
+        hub.setAttribute('stroke', '#d9a441');
+        marker.setAttribute('fill', '#f2c86b');
+        body.setAttribute('stroke', '#5d8cae');
+      }
+    }
+
+    gearsGrid.classList.toggle('is-locked', locked);
+    const remainingMoves = Math.max(0, MAX_MOVES - moves);
+    const remainingHints = Math.max(0, MAX_HINTS - hintsUsed);
+
+    movesBadge.textContent = solved ? 'Completato' : `Mosse rimaste: ${remainingMoves} / ${MAX_MOVES}`;
+    movesBadge.classList.toggle('warn', !solved && remainingMoves <= 2);
+    hintsBadge.textContent = `Suggerimenti: ${remainingHints} / ${MAX_HINTS}`;
+    hintBtn.textContent = `💡 Suggerimento (${remainingHints})`;
+    hintBtn.disabled = solved || locked || remainingHints <= 0;
+    resetBtn.classList.toggle('btn-reset-highlight', locked);
+    resetBtn.disabled = solved;
+    lockBox.classList.toggle('visible', locked);
+    alignedCount.textContent = `Ingranaggi allineati: ${aligned} / ${n}`;
+
+    statusBar.classList.toggle('ok', solved);
+    statusBar.classList.toggle('locked', locked && !solved);
+    if (solved) {
+      statusText.textContent = 'RIPRISTINATO: SLITTA ALLINEATA';
+      logPanel.classList.add('visible');
+    } else if (locked) {
+      statusText.textContent = 'SISTEMA BLOCCATO: MOSSE ESAURITE';
+      logPanel.classList.remove('visible');
+    } else {
+      statusText.textContent = 'BLOCCO: PATTINI DISALLINEATI';
+      logPanel.classList.remove('visible');
+    }
+  }
+
+  function rotateGear(i) {
+    if (solved || locked) return;
+    hintGear = -1;
+    hintBox.classList.remove('visible');
+
+    state[i] = (state[i] + 1) % 4;
+    visualDeg[i] += 90;
+
+    const affected = [i];
+    ADJ[i].forEach(nb => {
+      state[nb] = (state[nb] + 3) % 4;
+      visualDeg[nb] -= 90;
+      affected.push(nb);
+    });
+
+    moves++;
+    const allOk = state.every(v => v === 0);
+    if (allOk) {
+      solved = true;
+      locked = false;
+      try { localStorage.setItem(STORAGE_KEY, '1'); } catch {}
+      updateUI();
+      setTimeout(() => {
+        logPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 280);
+    } else if (moves >= MAX_MOVES) {
+      locked = true;
+      updateUI();
+    } else {
+      updateUI();
+      flashAffected(affected);
+    }
+  }
+
+  function computeOptimalClicks() {
+    const x = [0, 0, 0, 0, 0, 0];
+    for (let r = 0; r < 6; r++) {
+      let sum = 0;
+      for (let c = 0; c < 6; c++) {
+        sum += M_INV[r][c] * state[c];
+      }
+      x[r] = ((-sum) % 4 + 4) % 4;
+    }
+    return x;
+  }
+
+  hintBtn.addEventListener('click', () => {
+    if (solved || locked || hintsUsed >= MAX_HINTS) return;
+    const x = computeOptimalClicks();
+    const minNeeded = x.reduce((a, b) => a + b, 0);
+    const remainingMoves = MAX_MOVES - moves;
+
+    if (minNeeded > remainingMoves) {
+      hintBox.textContent = `Impossibile completare entro le ${remainingMoves} mosse rimaste (servirebbero almeno ${minNeeded} scatti). Premi Reset per ripartire: il suggerimento non è stato scalato.`;
+      hintBox.classList.add('visible');
+      return;
+    }
+
+    const idx = x.findIndex(v => v > 0);
+    if (idx === -1) return;
+
+    hintsUsed++;
+    saveHintsUsed();
+    hintGear = idx;
+    hintBox.textContent = `Suggerimento tecnico: premi l'ingranaggio ${LABELS[idx].id} (${LABELS[idx].name}) di 1 scatto. Dalla posizione attuale servono ancora ${minNeeded} mosse esatte.`;
+    hintBox.classList.add('visible');
+    updateUI();
+  });
+
+  function resetPuzzle(clearAll = false) {
+    if (flashTimer) clearTimeout(flashTimer);
+    state = [...INITIAL_STATE];
+    visualDeg = state.map(s => s * 90);
+    moves = 0;
+    solved = false;
+    locked = false;
+    hintGear = -1;
+    hintBox.classList.remove('visible');
+    if (clearAll) {
+      hintsUsed = 0;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(HINTS_KEY);
+      } catch {}
+    }
+    updateUI();
+  }
+
+  resetBtn.addEventListener('click', () => {
+    if (solved) return;
+    resetPuzzle(false);
+  });
+
+  document.getElementById('hardResetBtn').addEventListener('click', () => {
+    resetPuzzle(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  loadHintsUsed();
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === '1') {
+      state = [0, 0, 0, 0, 0, 0];
+      visualDeg = [0, 0, 0, 0, 0, 0];
+      solved = true;
+    }
+  } catch {}
+
+  renderCards();
+})();
+</script>
+</body>
+</html>
